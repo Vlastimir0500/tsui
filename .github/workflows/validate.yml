@@ -1,0 +1,37 @@
+name: validate
+on:
+  push:
+    branches: ['validate/**']
+permissions:
+  contents: read
+jobs:
+  fixed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libx11-dev
+      - run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - run: go vet ./...
+      - run: go test -race -count=1 -v ./...
+  fixed-nocgo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: CGO_ENABLED=0 go build . && CGO_ENABLED=0 go test -count=1 ./...
+  unfixed-must-fail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: git checkout deeb6b51a1f6f1916ea7cf22c9ec48c1880e7686 -- update.go
+      - run: CGO_ENABLED=0 go vet .
+      - run: |
+          if CGO_ENABLED=0 go test -count=1 -v .; then echo 'tests unexpectedly passed'; exit 1; fi
